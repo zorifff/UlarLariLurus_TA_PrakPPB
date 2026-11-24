@@ -1,5 +1,6 @@
-import { useParams } from 'react-router-dom'
-import { Gamepad2 } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Gamepad2, Share2, Check, Copy, Play } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorState from '../components/ErrorState.jsx'
@@ -11,6 +12,7 @@ import useFetch from '../hooks/useFetch.js'
 import { getPlayer } from '../services/playerService.js'
 import { getMatchesByPlayer } from '../services/matchService.js'
 import { formatDate, formatNumber } from '../utils/format.js'
+import { createShareUrl, parseShareCode } from '../utils/share.js'
 
 async function loadPlayer(id) {
   const [player, matches] = await Promise.all([getPlayer(id), getMatchesByPlayer(id, 10)])
@@ -18,12 +20,50 @@ async function loadPlayer(id) {
 }
 
 function PlayerDetail() {
-  const { playerId } = useParams()
+  const { playerId: paramPlayerId, shareCode } = useParams()
+  const parsedShare = shareCode ? parseShareCode(shareCode) : null
+  const playerId = paramPlayerId ?? parsedShare?.playerId ?? null
+  const isSharedView = Boolean(shareCode)
+
   const { player: me } = usePlayer()
-  const { data, loading, error, reload } = useFetch(() => loadPlayer(playerId), [playerId])
+  const { data, loading, error, reload } = useFetch(
+    playerId ? () => loadPlayer(playerId) : null,
+    [playerId],
+  )
+  const [shared, setShared] = useState(null)
+
+  async function handleShare() {
+    if (!playerId) return
+    const { url } = createShareUrl(playerId)
+    let copied = false
+    try {
+      await navigator.clipboard.writeText(url)
+      copied = true
+    } catch {
+      copied = false
+    }
+    setShared({ url, copied })
+    if (navigator.share && data?.player) {
+      navigator
+        .share({
+          title: 'Rekor Ularlarilurus',
+          text: `Skor terbaik ${data.player.username} di Ularlarilurus: ${formatNumber(data.player.best_score)} poin!`,
+          url,
+        })
+        .catch(() => {})
+    }
+  }
+
+  const shareAction = playerId ? (
+    <button type="button" className="icon-button" onClick={handleShare} aria-label="Bagikan skor terbaik">
+      <Share2 size={20} aria-hidden="true" />
+    </button>
+  ) : null
 
   let content
-  if (!data && loading) {
+  if (!playerId) {
+    content = <ErrorState title="Link tidak valid" message="Kode bagikan skor tidak dikenali." />
+  } else if (!data && loading) {
     content = <LoadingState message="Memuat data pemain…" />
   } else if (!data && error) {
     content = (
@@ -35,7 +75,7 @@ function PlayerDetail() {
     )
   } else if (data) {
     const { player, matches } = data
-    const isMe = player.id === me.id
+    const isMe = Boolean(me && player.id === me.id)
     content = (
       <>
         <section className="card profile-card">
@@ -51,6 +91,34 @@ function PlayerDetail() {
             <p className="profile-card__meta">Bergabung {formatDate(player.created_at)}</p>
           </div>
         </section>
+
+        {shared && (
+          <div className="card share-box" role="status">
+            <div className="share-box__head">
+              <span className="share-box__title">
+                {shared.copied ? 'Link highscore berhasil disalin!' : 'Link highscore siap dibagikan:'}
+              </span>
+              <button
+                type="button"
+                className="stat__share"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(shared.url)
+                    setShared({ ...shared, copied: true })
+                  } catch {
+                    // abaikan
+                  }
+                }}
+              >
+                {shared.copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                {shared.copied ? 'Tersalin' : 'Salin'}
+              </button>
+            </div>
+            <a className="share-box__url" href={shared.url}>
+              {shared.url}
+            </a>
+          </div>
+        )}
 
         <dl className="stat-grid">
           <div className="stat-tile">
@@ -71,11 +139,18 @@ function PlayerDetail() {
           </div>
         </dl>
 
+        {isSharedView && (
+          <Link to={me ? '/play' : '/'} className="btn btn--primary btn--block">
+            <Play size={18} fill="currentColor" aria-hidden="true" />
+            {me ? 'Kalahkan skor ini!' : 'Main Ularlarilurus'}
+          </Link>
+        )}
+
         <h2 className="section-title">10 match terakhir</h2>
         {matches.length ? (
           <ul className="list">
             {matches.map((match) => (
-              <MatchListItem key={match.id} match={match} />
+              <MatchListItem key={match.id} match={match} linkable={Boolean(me)} />
             ))}
           </ul>
         ) : (
@@ -87,7 +162,12 @@ function PlayerDetail() {
 
   return (
     <div className="page">
-      <PageHeader title="Detail Pemain" backTo="/leaderboard" />
+      <PageHeader
+        title={isSharedView ? 'Highscore Pemain' : 'Detail Pemain'}
+        subtitle={parsedShare ? `Kode share #${parsedShare.nonce}` : undefined}
+        backTo={me ? '/leaderboard' : '/'}
+        action={shareAction}
+      />
       {content}
     </div>
   )

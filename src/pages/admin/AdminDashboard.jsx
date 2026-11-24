@@ -8,7 +8,7 @@ import LoadingState from '../../components/LoadingState.jsx'
 import SnakePreview from '../../components/SnakePreview.jsx'
 import useFetch from '../../hooks/useFetch.js'
 import usePolling from '../../hooks/usePolling.js'
-import { adminLogout, deleteAdminPlayer, getAdminOverview } from '../../services/adminService.js'
+import { adminLogout, deleteAdminPlayer, deleteAllAdminPlayers, getAdminOverview } from '../../services/adminService.js'
 import { formatDateTime, formatNumber } from '../../utils/format.js'
 import DeleteAccountDialog from './DeleteAccountDialog.jsx'
 
@@ -34,6 +34,7 @@ function AdminDashboard() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('rank')
   const [target, setTarget] = useState(null) // akun yang akan dihapus
+  const [confirmAll, setConfirmAll] = useState(false)
   const [deleting, setDeleting] = useState({ loading: false, error: null })
   const [notice, setNotice] = useState(() => location.state?.deleted ?? null)
 
@@ -58,8 +59,21 @@ function AdminDashboard() {
 
   const closeDialog = useCallback(() => {
     setTarget(null)
+    setConfirmAll(false)
     setDeleting({ loading: false, error: null })
   }, [])
+
+  async function confirmDeleteAll() {
+    setDeleting({ loading: true, error: null })
+    try {
+      const res = await deleteAllAdminPlayers()
+      closeDialog()
+      setNotice({ all: true, deleted_players: res.deleted_players, deleted_matches: res.deleted_matches })
+      reload()
+    } catch (err) {
+      setDeleting({ loading: false, error: err.message })
+    }
+  }
 
   async function confirmDelete() {
     if (!target) return
@@ -107,8 +121,17 @@ function AdminDashboard() {
         {error && <p className="inline-note">Gagal memperbarui. Menampilkan data terakhir.</p>}
         {notice && (
           <p className="form-success" role="status">
-            Akun <strong>{notice.username}</strong> berhasil dihapus beserta {formatNumber(notice.deleted_matches)}{' '}
-            riwayat permainan.
+            {notice.all ? (
+              <>
+                Semua <strong>{formatNumber(notice.deleted_players)}</strong> akun dan{' '}
+                {formatNumber(notice.deleted_matches)} riwayat permainan berhasil dihapus.
+              </>
+            ) : (
+              <>
+                Akun <strong>{notice.username}</strong> berhasil dihapus beserta {formatNumber(notice.deleted_matches)}{' '}
+                riwayat permainan.
+              </>
+            )}
           </p>
         )}
 
@@ -162,6 +185,17 @@ function AdminDashboard() {
         <h2 className="section-title">
           <Users size={18} aria-hidden="true" /> Akun pemain ({formatNumber(summary.total_players)})
         </h2>
+
+        {summary.total_players > 0 && (
+          <button
+            type="button"
+            className="btn btn--block admin-dialog__delete"
+            onClick={() => setConfirmAll(true)}
+          >
+            <Trash2 size={18} aria-hidden="true" />
+            Hapus semua akun ({formatNumber(summary.total_players)})
+          </button>
+        )}
 
         <div className="admin-tools">
           <label className="admin-search">
@@ -242,6 +276,15 @@ function AdminDashboard() {
           error={deleting.error}
           onCancel={closeDialog}
           onConfirm={confirmDelete}
+        />
+      )}
+      {confirmAll && (
+        <DeleteAccountDialog
+          deleteAllCount={data?.summary?.total_players ?? 0}
+          loading={deleting.loading}
+          error={deleting.error}
+          onCancel={closeDialog}
+          onConfirm={confirmDeleteAll}
         />
       )}
     </div>

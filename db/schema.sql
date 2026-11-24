@@ -51,9 +51,13 @@ create table public.players (
   total_games int not null default 0 check (total_games >= 0),
   total_food  int not null default 0 check (total_food >= 0),
   best_score_at timestamptz,
+  device_hash text,
+  ip_hash     text,
   created_at  timestamptz not null default now()
 );
 create unique index players_username_lower_idx on public.players (lower(username));
+create unique index players_device_hash_idx on public.players (device_hash) where device_hash is not null;
+create index players_ip_hash_created_idx on public.players (ip_hash, created_at desc);
 create index players_best_score_idx on public.players (best_score desc, best_score_at asc);
 
 create table public.matches (

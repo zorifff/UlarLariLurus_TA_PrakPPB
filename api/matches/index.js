@@ -21,26 +21,19 @@ export const GET = handle(async (request) => {
   return json(rows)
 })
 
+const FOOD_POINTS = { apple: 10, orange: 20, grape: 30, dragonfruit: 50 }
+const INITIAL_SNAKE_LENGTH = 3
+
 function parseMatch(body) {
   if (!body || typeof body !== 'object') throw new HttpError(400, 'INVALID_BODY', 'Body harus objek match.')
 
-  const match = {
-    id: requireUuid(body.id, 'id'),
-    player_id: requireUuid(body.player_id, 'player_id'),
-    skin_id: requireInt(body.skin_id, 'skin_id', { min: 1 }),
-    score: requireInt(body.score, 'score', { min: 0, max: 1_000_000 }),
-    snake_length: requireInt(body.snake_length, 'snake_length', { min: 1, max: 2500 }),
-    food_eaten: requireInt(body.food_eaten ?? 0, 'food_eaten', { min: 0, max: 2500 }),
-    duration_seconds: requireInt(body.duration_seconds ?? 0, 'duration_seconds', { min: 0, max: 86_400 }),
-    grid_size: requireInt(body.grid_size ?? 15, 'grid_size', { min: 5, max: 50 }),
-    death_cause: body.death_cause,
-    played_at: body.played_at ? new Date(body.played_at) : new Date(),
-  }
-  if (!['wall', 'self'].includes(match.death_cause)) {
-    throw new HttpError(400, 'INVALID_FIELD', "death_cause harus 'wall' atau 'self'.")
-  }
-  if (Number.isNaN(match.played_at.getTime()) || match.played_at.getTime() > Date.now() + 5 * 60_000) {
-    throw new HttpError(400, 'INVALID_FIELD', 'played_at tidak valid.')
+  const gridSize = requireInt(body.grid_size ?? 15, 'grid_size', { min: 5, max: 50 })
+  const maxCells = gridSize * gridSize
+  const foodEaten = requireInt(body.food_eaten ?? 0, 'food_eaten', { min: 0, max: maxCells })
+  const snakeLength = requireInt(body.snake_length, 'snake_length', { min: INITIAL_SNAKE_LENGTH, max: maxCells })
+
+  if (snakeLength !== INITIAL_SNAKE_LENGTH + foodEaten) {
+    throw new HttpError(400, 'INVALID_MATCH', 'Panjang ular tidak sesuai dengan jumlah makanan.')
   }
 
   const foods = body.foods ?? []
@@ -50,9 +43,36 @@ function parseMatch(body) {
   const foodRows = foods
     .map((f) => ({
       food_id: typeof f?.food_id === 'string' ? f.food_id : '',
-      quantity: requireInt(f?.quantity, 'foods.quantity', { min: 1, max: 2500 }),
+      quantity: requireInt(f?.quantity, 'foods.quantity', { min: 1, max: maxCells }),
     }))
     .filter((f) => f.food_id)
+
+  const totalQty = foodRows.reduce((sum, f) => sum + f.quantity, 0)
+  const expectedScore = foodRows.reduce((sum, f) => sum + (FOOD_POINTS[f.food_id] ?? -1000) * f.quantity, 0)
+  const score = requireInt(body.score, 'score', { min: 0, max: maxCells * 50 })
+
+  if (totalQty !== foodEaten || expectedScore !== score) {
+    throw new HttpError(400, 'INVALID_MATCH', 'Skor atau rincian makanan tidak valid.')
+  }
+
+  const match = {
+    id: requireUuid(body.id, 'id'),
+    player_id: requireUuid(body.player_id, 'player_id'),
+    skin_id: requireInt(body.skin_id, 'skin_id', { min: 1 }),
+    score,
+    snake_length: snakeLength,
+    food_eaten: foodEaten,
+    duration_seconds: requireInt(body.duration_seconds ?? 0, 'duration_seconds', { min: 0, max: 86_400 }),
+    grid_size: gridSize,
+    death_cause: body.death_cause,
+    played_at: body.played_at ? new Date(body.played_at) : new Date(),
+  }
+  if (!['wall', 'self'].includes(match.death_cause)) {
+    throw new HttpError(400, 'INVALID_FIELD', "death_cause harus 'wall' atau 'self'.")
+  }
+  if (Number.isNaN(match.played_at.getTime()) || match.played_at.getTime() > Date.now() + 5 * 60_000) {
+    throw new HttpError(400, 'INVALID_FIELD', 'played_at tidak valid.')
+  }
 
   return { match, foodRows }
 }

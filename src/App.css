@@ -669,6 +669,21 @@ a.list-row:active {
   gap: 12px;
 }
 
+.home__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.home__install {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border-width: 1px;
+  font-size: 0.9rem;
+}
+
 .home__greeting {
   color: var(--text-muted);
   overflow: hidden;
@@ -723,6 +738,58 @@ a.list-row:active {
   flex-direction: column;
   gap: 2px;
   text-align: left;
+}
+
+.stat__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.stat__share {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.stat__share:active {
+  background: var(--surface-2);
+}
+
+.share-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+}
+
+.share-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.share-box__title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.share-box__url {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--accent);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
 }
 
 .stat__label {

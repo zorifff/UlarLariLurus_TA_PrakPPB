@@ -1,12 +1,31 @@
 // Semua akses localStorage lewat file ini (dibungkus try/catch).
 // Kalau localStorage tidak bisa dipakai (mode privat, kuota penuh), data disimpan di memori selama sesi.
 
+import { uuid } from '../utils/uuid.js'
+
 export const KEYS = {
   player: 'ull:player',
   settings: 'ull:settings',
   pendingMatches: 'ull:pendingMatches',
   localBest: 'ull:localBest',
   accountRemoved: 'ull:accountRemoved',
+}
+
+// Kunci identitas perangkat: TIDAK dimasukkan ke KEYS supaya tidak ikut terhapus saat clearAll/reset.
+const DEVICE_ID_KEY = 'ull:deviceId'
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** ID unik perangkat ini (tetap sama walaupun data pemain direset). */
+export function getDeviceId() {
+  const existing = getRaw(DEVICE_ID_KEY)
+  if (existing && UUID_RE.test(existing)) return existing
+  const created = uuid()
+  try {
+    window.localStorage.setItem(DEVICE_ID_KEY, created)
+  } catch {
+    memory.set(DEVICE_ID_KEY, created)
+  }
+  return created
 }
 
 export const DEFAULT_SETTINGS = Object.freeze({ sound: true, vibrate: true, speed: 'normal' })

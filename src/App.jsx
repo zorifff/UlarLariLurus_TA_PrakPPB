@@ -29,6 +29,7 @@ function App() {
   const { pathname } = useLocation()
   const { player } = usePlayer()
   const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/')
+  const isPublicSharePath = pathname.startsWith('/share/')
   const playerId = isAdminPath ? null : player?.id
 
   // Pastikan akun pemain masih ada di server (kalau dihapus admin → kembali ke onboarding)
@@ -59,7 +60,7 @@ function App() {
     )
   }
 
-  if (!player) {
+  if (!player && !isPublicSharePath) {
     return (
       <div className="app">
         <OfflineIndicator />
@@ -69,7 +70,7 @@ function App() {
     )
   }
 
-  const showNav = !FULLSCREEN_PATHS.includes(pathname)
+  const showNav = Boolean(player) && !FULLSCREEN_PATHS.includes(pathname)
 
   return (
     <div className={`app ${showNav ? 'app--with-nav' : 'app--fullscreen'}`}>
@@ -81,6 +82,7 @@ function App() {
           <Route path="/play" element={<Play />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/leaderboard/:playerId" element={<PlayerDetail />} />
+          <Route path="/share/:shareCode" element={<PlayerDetail />} />
           <Route path="/history" element={<History />} />
           <Route path="/history/:matchId" element={<MatchDetail />} />
           <Route path="/skins" element={<Skins />} />

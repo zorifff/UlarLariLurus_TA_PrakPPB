@@ -29,3 +29,6 @@ export const getAdminPlayer = (id) => guard(api.get(`/admin/players/${id}`, with
 
 /** DELETE /admin/players/:id — hapus akun + semua progresnya. { deleted, id, username, deleted_matches } */
 export const deleteAdminPlayer = (id) => guard(api.delete(`/admin/players/${id}`, withAuth()))
+
+/** DELETE /admin — hapus SEMUA akun & match di database. */
+export const deleteAllAdminPlayers = () => guard(api.delete('/admin', withAuth()))

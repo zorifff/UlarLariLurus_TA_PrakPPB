@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getDeviceId } from '../services/storage.js'
 
 /**
  * Instance axios untuk API Ularlarilurus (folder /api, Vercel Functions + Neon).
@@ -25,6 +26,11 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: 12000,
   headers: { 'Content-Type': 'application/json' },
+})
+
+api.interceptors.request.use((config) => {
+  config.headers.set('X-Device-Id', getDeviceId())
+  return config
 })
 
 api.interceptors.response.use(

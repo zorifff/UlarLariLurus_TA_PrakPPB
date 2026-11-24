@@ -6,7 +6,7 @@ import { formatNumber } from '../../utils/format.js'
  * Konfirmasi hapus akun. Tampil sebagai kartu di tengah layar (gaya sama dengan layar game over).
  * `player` minimal punya { username, best_score, total_games }.
  */
-function DeleteAccountDialog({ player, loading, error, onCancel, onConfirm }) {
+function DeleteAccountDialog({ player, deleteAllCount, loading, error, onCancel, onConfirm }) {
   // Esc = batal (kecuali sedang menghapus)
   useEffect(() => {
     const onKey = (e) => {
@@ -15,6 +15,8 @@ function DeleteAccountDialog({ player, loading, error, onCancel, onConfirm }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [loading, onCancel])
+
+  const isAll = Boolean(deleteAllCount)
 
   return (
     <div
@@ -27,13 +29,30 @@ function DeleteAccountDialog({ player, loading, error, onCancel, onConfirm }) {
     >
       <div className="admin-dialog__card">
         <h2 id="delete-title" className="admin-dialog__title">
-          Hapus akun <span>{player.username}</span>?
+          {isAll ? (
+            <>
+              Hapus semua <span>{formatNumber(deleteAllCount)} akun</span>?
+            </>
+          ) : (
+            <>
+              Hapus akun <span>{player.username}</span>?
+            </>
+          )}
         </h2>
         <p id="delete-desc" className="admin-dialog__text">
-          Semua progres akun ini akan hilang permanen: skor terbaik{' '}
-          <strong>{formatNumber(player.best_score)}</strong>, <strong>{formatNumber(player.total_games)}</strong>{' '}
-          riwayat permainan, skin, dan posisinya di peringkat. Pemain harus membuat username baru saat membuka game
-          lagi.
+          {isAll ? (
+            <>
+              Semua akun pemain beserta seluruh skor, riwayat permainan, dan papan peringkat akan dikosongkan. Setiap
+              pemain harus membuat username baru saat membuka game lagi.
+            </>
+          ) : (
+            <>
+              Semua progres akun ini akan hilang permanen: skor terbaik{' '}
+              <strong>{formatNumber(player.best_score)}</strong>, <strong>{formatNumber(player.total_games)}</strong>{' '}
+              riwayat permainan, skin, dan posisinya di peringkat. Pemain harus membuat username baru saat membuka game
+              lagi.
+            </>
+          )}
         </p>
 
         {error && (
@@ -52,7 +71,7 @@ function DeleteAccountDialog({ player, loading, error, onCancel, onConfirm }) {
             ) : (
               <Trash2 size={18} aria-hidden="true" />
             )}
-            {loading ? 'Menghapus…' : 'Hapus akun'}
+            {loading ? 'Menghapus…' : isAll ? 'Hapus semua' : 'Hapus akun'}
           </button>
         </div>
       </div>

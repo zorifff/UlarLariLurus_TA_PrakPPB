@@ -63,3 +63,18 @@ export const GET = handle(async (request) => {
     generated_at: new Date().toISOString(),
   })
 })
+
+export const DELETE = handle(async (request) => {
+  requireAdmin(request)
+  const sql = getSql()
+  const [counts] = await sql`
+    select (select count(*)::int from players) as players,
+           (select count(*)::int from matches) as matches
+  `
+  await sql`truncate table public.players restart identity cascade`
+  return adminJson({
+    deleted_all: true,
+    deleted_players: counts.players,
+    deleted_matches: counts.matches,
+  })
+})
