@@ -215,6 +215,24 @@ export function drawGame(ctx, state, { size, skin = DEFAULT_SKIN, foodsById = {}
     )
   }
   const head = pos[0]
+  const headCx = (head.x + 0.5) * cell
+  const headCy = (head.y + 0.5) * cell
+
+  // Aura buff Shield (dari buah Jeruk) di sekeliling kepala ular
+  if (state.shield) {
+    const shieldPulse = 1 + Math.sin(now / 140) * 0.08
+    const shieldRadius = cell * 0.56 * shieldPulse
+    ctx.save()
+    ctx.strokeStyle = '#EF9F27'
+    ctx.lineWidth = Math.max(2, cell * 0.1)
+    ctx.fillStyle = 'rgba(239, 159, 39, 0.22)'
+    ctx.beginPath()
+    ctx.arc(headCx, headCy, shieldRadius, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.restore()
+  }
+
   const eyeDirection = state.queue?.[0] ?? state.direction
-  drawEyes(ctx, (head.x + 0.5) * cell, (head.y + 0.5) * cell, cell, eyeDirection, state.status === 'over')
+  drawEyes(ctx, headCx, headCy, cell, eyeDirection, state.status === 'over')
 }

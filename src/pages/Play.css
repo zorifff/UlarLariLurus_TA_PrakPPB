@@ -78,6 +78,25 @@
   touch-action: none;
 }
 
+.shield-pill {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(23 52 4 / 0.88);
+  border: 1.5px solid #EF9F27;
+  color: #EF9F27;
+  font-size: 0.75rem;
+  font-weight: 800;
+  pointer-events: none;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.35);
+}
+
 .board-overlay {
   position: absolute;
   inset: 0;

@@ -65,6 +65,7 @@ export function createGame({ gridSize = GRID_SIZE, foods = FALLBACK_FOODS, speed
     food: food && { ...food, foodId: mainFood.id },
     bonus: null, // { x, y, foodId, ticksLeft, lifetime }
     justAte: null, // { x, y, foodId } makanan yang baru dimakan di tick ini (untuk animasi makan mulus)
+    shield: false, // buff perisai dari buah jeruk: 1x kesempatan hidup saat menabrak
     score: 0,
     foodEaten: 0,
     eaten: {}, // { [foodId]: quantity }
@@ -101,6 +102,37 @@ function eatFood(state, food) {
   }
 }
 
+/**
+ * Pilih arah belok darurat saat perisai menahan tabrakan tembok:
+ * utamakan arah tegak lurus yang berada di dalam arena, tidak menabrak badan, dan punya ruang paling lega.
+ */
+function pickShieldWallDirection(gridSize, snake, currentDir) {
+  const head = snake[0]
+  const bodySet = new Set(snake.slice(0, -1).map((p) => `${p.x},${p.y}`))
+  const candidates = Object.entries(DIRECTIONS).filter(
+    ([dir]) => dir !== currentDir && dir !== OPPOSITE[currentDir],
+  )
+
+  let bestDir = null
+  let bestScore = -1
+
+  for (const [dir, d] of candidates) {
+    const nx = head.x + d.x
+    const ny = head.y + d.y
+    if (nx < 0 || ny < 0 || nx >= gridSize || ny >= gridSize) continue
+    // Hitung jarak bebas ke tembok di arah tersebut + bonus besar kalau tidak mengenai badan
+    const distToWall =
+      d.x === 1 ? gridSize - 1 - head.x : d.x === -1 ? head.x : d.y === 1 ? gridSize - 1 - head.y : head.y
+    const freeOfBody = !bodySet.has(`${nx},${ny}`) ? 100 : 0
+    const score = freeOfBody + distToWall
+    if (score > bestScore) {
+      bestScore = score
+      bestDir = dir
+    }
+  }
+  return bestDir
+}
+
 /** Maju satu langkah. */
 export function tick(state, rng = Math.random) {
   if (state.status !== 'running') return state
@@ -112,24 +144,40 @@ export function tick(state, rng = Math.random) {
   }
 
   const { gridSize, snake } = state
-  const delta = DIRECTIONS[direction]
-  const head = { x: snake[0].x + delta.x, y: snake[0].y + delta.y }
+  let delta = DIRECTIONS[direction]
+  let head = { x: snake[0].x + delta.x, y: snake[0].y + delta.y }
+  let shield = Boolean(state.shield)
+  let shieldUsed = false
   const snapshot = { ...state, prevState: null }
-  const base = {
-    ...state,
-    prevSnake: snake,
-    prevState: snapshot,
-    redirected: false,
-    direction,
-    queue,
-    justAte: null,
-    tickCount: state.tickCount + 1,
-    events: [],
-  }
 
-  // Tembok
+  // Tembok: kalau punya shield, belokkan otomatis menyusuri tembok dan pecahkan shield
   if (head.x < 0 || head.y < 0 || head.x >= gridSize || head.y >= gridSize) {
-    return { ...base, status: 'over', deathCause: 'wall', events: ['die'] }
+    if (!shield) {
+      return {
+        ...state,
+        prevSnake: snake,
+        prevState: snapshot,
+        redirected: false,
+        direction,
+        queue,
+        justAte: null,
+        tickCount: state.tickCount + 1,
+        status: 'over',
+        deathCause: 'wall',
+        events: ['die'],
+      }
+    }
+    const safeDir = pickShieldWallDirection(gridSize, snake, direction)
+    if (safeDir) {
+      direction = safeDir
+      delta = DIRECTIONS[direction]
+      head = { x: snake[0].x + delta.x, y: snake[0].y + delta.y }
+    } else {
+      head = { ...snake[0] }
+    }
+    queue = []
+    shield = false
+    shieldUsed = true
   }
 
   const eatsMain = samePos(head, state.food)
@@ -138,8 +186,38 @@ export function tick(state, rng = Math.random) {
 
   // Badan sendiri (ekor ikut bergeser kalau tidak sedang tumbuh)
   const body = grows ? snake : snake.slice(0, -1)
-  if (body.some((part) => samePos(part, head))) {
-    return { ...base, status: 'over', deathCause: 'self', events: ['die'] }
+  if (!shieldUsed && body.some((part) => samePos(part, head))) {
+    if (!shield) {
+      return {
+        ...state,
+        prevSnake: snake,
+        prevState: snapshot,
+        redirected: false,
+        direction,
+        queue,
+        justAte: null,
+        tickCount: state.tickCount + 1,
+        status: 'over',
+        deathCause: 'self',
+        events: ['die'],
+      }
+    }
+    // Punya shield: tembus badan sendiri dan pecahkan shield
+    shield = false
+    shieldUsed = true
+  }
+
+  const base = {
+    ...state,
+    prevSnake: snake,
+    prevState: snapshot,
+    redirected: false,
+    direction,
+    queue,
+    shield,
+    justAte: null,
+    tickCount: state.tickCount + 1,
+    events: shieldUsed ? ['shield'] : [],
   }
 
   let next = { ...base, snake: [head, ...body] }
@@ -152,12 +230,14 @@ export function tick(state, rng = Math.random) {
 
   if (eatsBonus) {
     const food = state.bonusFoods.find((f) => f.id === state.bonus.foodId)
+    const grantsShield = state.bonus.foodId === 'orange'
     next = {
       ...next,
       ...eatFood(next, food),
+      shield: next.shield || grantsShield,
       bonus: null,
       justAte: { x: head.x, y: head.y, foodId: state.bonus.foodId },
-      events: ['bonus'],
+      events: [...next.events, 'bonus'],
     }
   }
 
@@ -166,7 +246,7 @@ export function tick(state, rng = Math.random) {
       ...next,
       ...eatFood(next, state.mainFood),
       justAte: { x: head.x, y: head.y, foodId: state.mainFood.id },
-      events: ['eat'],
+      events: [...next.events, 'eat'],
     }
     const cell = randomFreeCell(gridSize, [...next.snake, next.bonus], rng)
     next.food = cell && { ...cell, foodId: state.mainFood.id }

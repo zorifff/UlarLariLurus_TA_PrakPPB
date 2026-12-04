@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   Sparkles,
   House,
+  Shield,
 } from 'lucide-react'
 import GameCanvas from '../components/GameCanvas.jsx'
 import { createGame, start, pause, resume, turn, tick, steerImmediate } from '../game/engine.js'
@@ -37,7 +38,7 @@ function Play() {
   const { settings } = useSettings()
 
   const [assets, setAssets] = useState(null) // { foods, skin }
-  const [hud, setHud] = useState({ score: 0, status: 'loading' })
+  const [hud, setHud] = useState({ score: 0, status: 'loading', shield: false })
   const [best, setBest] = useState(() => getLocalBest())
   const [result, setResult] = useState(null)
   const [submit, setSubmit] = useState({ state: 'idle' })
@@ -67,7 +68,11 @@ function Play() {
   const syncHud = useCallback(() => {
     const g = gameRef.current
     if (!g) return
-    setHud((h) => (h.score === g.score && h.status === g.status ? h : { score: g.score, status: g.status }))
+    setHud((h) =>
+      h.score === g.score && h.status === g.status && h.shield === Boolean(g.shield)
+        ? h
+        : { score: g.score, status: g.status, shield: Boolean(g.shield) },
+    )
   }, [])
 
   const newGame = useCallback(() => {
@@ -136,6 +141,7 @@ function Play() {
     const { sound, vibrate: canVibrate } = latest.current.settings
     for (const event of events) {
       if (sound) playSound(event)
+      if (event === 'shield' && canVibrate) vibrate(60)
       if (event === 'die' && canVibrate) vibrate([90, 50, 140])
     }
   }, [])
@@ -305,6 +311,13 @@ function Play() {
             onFrame={onFrame}
             onDirection={steer}
           />
+
+          {hud.shield && status === 'running' && (
+            <div className="shield-pill" role="status">
+              <Shield size={14} fill="currentColor" aria-hidden="true" />
+              Shield Aktif
+            </div>
+          )}
 
           {status === 'loading' && (
             <div className="board-overlay">
